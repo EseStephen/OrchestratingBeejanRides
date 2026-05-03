@@ -1,0 +1,69 @@
+import json
+import pendulum
+from datetime import timedelta
+
+from airflow import DAG
+from airflow.operators.empty import EmptyOperator
+from airflow.providers.airbyte.operators.airbyte import AirbyteTriggerSyncOperator
+from pendulum import datetime
+from airflow.sdk import DAG
+from airflow.providers.standard.operators.bash import BashOperator
+from airflow.providers.standard.operators.python import PythonOperator
+from airflow.providers.airbyte.operators.airbyte import AirbyteTriggerSyncOperator
+
+
+# Path to dbt project
+DBT_PROJECT_DIR = "/opt/dbt"
+
+# Airbyte connection ID (actual Airbyte connection UUID)
+CONN_ID = "b9388109-7b74-47f9-9871-8a59d2ad7c8f"
+
+default_args = {
+    "owner": "Eseosa Isidahomhen",
+    "depends_on_past": False,
+    "retries": 2,
+    "retry_delay": timedelta(minutes=5),
+}
+
+with DAG(
+    dag_id="dbt_airbyte_dag",
+    description="Orchestrates Airbyte ingestion and dbt transformation for BeejanRide analytics",
+    start_date=datetime(2026, 4, 1),
+    catchup=False,
+    default_args=default_args,
+    tags=["beejanride", "airbyte", "dbt", "elt"]
+) as dag:
+    
+    start = EmptyOperator(task_id="start")
+
+    # Airbyte synchronization task
+    airbyte_sync = AirbyteTriggerSyncOperator(
+        task_id="airbyte_sync_bigquery",
+        airbyte_conn_id="airbyte_conn",
+        connection_id=CONN_ID,
+
+        # asynchronous=False,  
+        # Set True if you want async execution
+
+        #wait_seconds=3,
+        #timeout=3600,
+    )
+
+    dbt_debug = BashOperator(
+    task_id="dbt_debug",
+    bash_command="cd /opt/dbt && dbt debug --profiles-dir /opt/dbt",
+    )
+
+    dbt_run = BashOperator(
+    task_id="dbt_run_transformations",
+    bash_command="cd /opt/dbt && dbt run --profiles-dir /opt/dbt",
+    )
+
+    dbt_test = BashOperator(
+    task_id="dbt_run_tests",
+    bash_command="cd /opt/dbt && dbt test --profiles-dir /opt/dbt",
+    )
+    
+    end = EmptyOperator(task_id="end")
+
+start >> airbyte_sync >> dbt_debug >> dbt_run >> dbt_test >> end

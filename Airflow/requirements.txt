@@ -1,0 +1,3 @@
+apache-airflow-providers-airbyte
+dbt-bigquery
+dbt-core
