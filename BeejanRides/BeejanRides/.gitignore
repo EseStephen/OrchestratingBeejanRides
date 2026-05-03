@@ -1,0 +1,12 @@
+analyses/
+dbt_packages/
+logs/
+seeds/
+snapshots/
+target/
+.user.yml
+beejanride-47eac0bd8ea1.json
+package-lock.yml
+packages.yml
+env
+profiles.yml
